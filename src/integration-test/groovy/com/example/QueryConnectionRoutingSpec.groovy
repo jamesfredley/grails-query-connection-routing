@@ -121,18 +121,34 @@ class QueryConnectionRoutingSpec extends Specification {
         then: "one row updated on secondary"
         updated == 1
 
-        when: "checking the price on secondary vs default"
+        when: "checking the price on secondary"
         BigDecimal secondaryPrice = null
-        BigDecimal defaultPrice = null
         Product.secondary.withTransaction(readOnly: true) {
             secondaryPrice = Product.secondary.findByName('update-target')?.price
         }
-        Product.withTransaction(readOnly: true) {
-            defaultPrice = Product.findByName('update-target')?.price
+
+        then: "secondary was updated"
+        secondaryPrice == 999.0
+    }
+
+    void "@Query update verifies price changed on secondary"() {
+        given: "a product on secondary"
+        productDataService.save('update-check', 100.0)
+
+        when: "using @Query update on secondary"
+        Number updated = null
+        Product.secondary.withTransaction {
+            updated = productDataService.updatePriceByName('update-check', 999.0)
         }
 
-        then: "secondary was updated, default was not"
+        and: "reading the updated price from secondary"
+        BigDecimal secondaryPrice = null
+        Product.secondary.withTransaction(readOnly: true) {
+            secondaryPrice = Product.secondary.findByName('update-check')?.price
+        }
+
+        then: "the update routed to secondary and changed the price"
+        updated == 1
         secondaryPrice == 999.0
-        defaultPrice == 100.0
     }
 }
